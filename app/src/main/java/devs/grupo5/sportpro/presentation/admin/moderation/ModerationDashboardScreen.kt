@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import devs.grupo5.sportpro.data.model.ContentReport
 import devs.grupo5.sportpro.data.model.ContentModerationStatus
 import devs.grupo5.sportpro.data.model.ReportStatus
+import devs.grupo5.sportpro.data.model.ReportOperationResult
 import devs.grupo5.sportpro.data.repository.MockReportRepository
 
 val DarkBackground = Color(0xFF101413)
@@ -73,6 +74,7 @@ fun ModerationDashboardScreen(
 
     var selectedTab by remember { mutableStateOf(ReportStatus.PENDING) }
     var selectedReport by remember { mutableStateOf<ContentReport?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
 
     val filteredReports = reports.filter { it.status == selectedTab }
 
@@ -125,7 +127,10 @@ fun ModerationDashboardScreen(
                     ReportStatus.entries.forEach { status ->
                         Tab(
                             selected = selectedTab == status,
-                            onClick = { selectedTab = status },
+                            onClick = {
+                                selectedTab = status
+                                actionError = null
+                            },
                             modifier = Modifier.testTag("Tab_${status.name}"),
                             text = { 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -160,6 +165,14 @@ fun ModerationDashboardScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            actionError?.let { message ->
+                Text(
+                    text = message,
+                    color = DangerColor,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
             if (filteredReports.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("No hay reportes en este estado", color = Color.Gray, fontSize = 14.sp)
@@ -183,19 +196,32 @@ fun ModerationDashboardScreen(
             report = report,
             onDismiss = { selectedReport = null },
             onAction = { actionType, reason ->
-                when (actionType) {
+                val result = when (actionType) {
                     ContentModerationStatus.HIDDEN -> reportRepository.hideContent(adminUid, report.targetType, report.targetId, reason)
                     ContentModerationStatus.BLOCKED -> reportRepository.blockContent(adminUid, report.targetType, report.targetId, reason)
                     ContentModerationStatus.VISIBLE -> reportRepository.restoreContent(adminUid, report.targetType, report.targetId, reason)
                 }
+                if (result !is ReportOperationResult.Success<*>) {
+                    actionError = "No se pudo aplicar la acción de moderación."
+                }
                 selectedReport = null
             },
             onMarkReview = {
-                reportRepository.updateReportStatus(adminUid, report.id, ReportStatus.IN_REVIEW)
+                val result = reportRepository.updateReportStatus(adminUid, report.id, ReportStatus.IN_REVIEW)
+                if (result is ReportOperationResult.Success<*>) {
+                    // Mostramos el reporte en su nuevo estado para que el cambio sea evidente.
+                    selectedTab = ReportStatus.IN_REVIEW
+                    actionError = null
+                } else {
+                    actionError = "No se pudo marcar el reporte en revisión."
+                }
                 selectedReport = null
             },
             onDismissReport = {
-                reportRepository.updateReportStatus(adminUid, report.id, ReportStatus.DISMISSED)
+                val result = reportRepository.updateReportStatus(adminUid, report.id, ReportStatus.DISMISSED)
+                if (result !is ReportOperationResult.Success<*>) {
+                    actionError = "No se pudo descartar el reporte."
+                }
                 selectedReport = null
             }
         )

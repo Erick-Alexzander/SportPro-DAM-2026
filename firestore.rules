@@ -26,10 +26,21 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "PARENT";
     }
 
+    // Cuenta de demostración del panel de administración (ver AdminAccount.kt).
+    function isAdminEmail() {
+      return signedIn()
+        && request.auth.token.email == "admin@sportpro.app";
+    }
+
     function isAdmin() {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "ADMIN";
+        && (
+          isAdminEmail()
+          || (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "ADMIN"
+          )
+        );
     }
 
     function isOwner(data) {
@@ -184,7 +195,8 @@ get(/databases/$(database)/documents/parentAccess/$(request.auth.uid)).data.get(
     match /players/{playerId} {
       allow get, list: if signedIn()
         && (
-          resource.data.ownerUid == request.auth.uid ||
+          isAdmin()
+          || resource.data.ownerUid == request.auth.uid ||
           isLinkedGuardian(resource.data) ||
           (isPlayer() && (
             resource.data.get('linkedAuthId', null) == request.auth.uid ||
@@ -325,7 +337,8 @@ get(/databases/$(database)/documents/parentAccess/$(request.auth.uid)).data.get(
     match /parentAccess/{parentUid} {
       allow get: if signedIn()
         && (
-          (isParent() && request.auth.uid == parentUid)
+          isAdmin()
+          || (isParent() && request.auth.uid == parentUid)
           || isTrainer()
         );
 
@@ -347,7 +360,8 @@ get(/databases/$(database)/documents/parentAccess/$(request.auth.uid)).data.get(
         && resource.data.playerIds.hasAll(request.resource.data.playerIds)
         && resource.data.teamIds.hasAll(request.resource.data.teamIds);
 
-      allow list, delete: if false;
+      allow list: if isAdmin();
+      allow delete: if false;
     }
 
     // --- REGLAS PARA ENTRENAMIENTOS ---
@@ -576,22 +590,29 @@ get(/databases/$(database)/documents/parentAccess/$(request.auth.uid)).data.get(
     match /payments/{paymentId} {
       allow get, list: if signedIn()
         && (
+          isAdmin()
+          ||
           (isParent() && resource.data.parentUid == request.auth.uid)
           ||
           (isTrainer() && resource.data.get('ownerUid', '') == request.auth.uid)
         );
 
-      allow create: if false;
+      // El admin puede registrar la primera mensualidad de un apoderado
+      // (set con merge sobre un documento que aún no existe = create).
+      allow create: if isAdmin();
 
-      allow update: if isParent()
-        && resource.data.parentUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'receiptRegistered', 'receiptUrl', 'updatedAt', 'updatedBy'
-        ])
-        && request.resource.data.status == resource.data.status
-        && request.resource.data.playerId == resource.data.playerId
-        && request.resource.data.parentUid == resource.data.parentUid
-        && request.resource.data.receiptRegistered == true;
+      allow update: if isAdmin()
+        || (
+          isParent()
+          && resource.data.parentUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'receiptRegistered', 'receiptUrl', 'updatedAt', 'updatedBy'
+          ])
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.playerId == resource.data.playerId
+          && request.resource.data.parentUid == resource.data.parentUid
+          && request.resource.data.receiptRegistered == true
+        );
 
       allow delete: if false;
     }

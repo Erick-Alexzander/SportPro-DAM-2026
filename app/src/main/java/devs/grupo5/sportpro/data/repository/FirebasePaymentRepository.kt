@@ -5,6 +5,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import devs.grupo5.sportpro.data.model.AdminAccount
 import devs.grupo5.sportpro.data.model.MonthlyPayment
 import devs.grupo5.sportpro.data.model.PaymentStatus
 import devs.grupo5.sportpro.data.model.UserProfile
@@ -90,8 +91,9 @@ class FirebasePaymentRepository private constructor() : PaymentRepository {
         if (uid != adminUid) return Result.failure(Exception("No autorizado"))
 
         return try {
+            val isDemoAdmin = AdminAccount.isAdminEmail(auth.currentUser?.email)
             val adminRole = firestore.collection("users").document(adminUid).get().await().getString("role")
-            if (adminRole != "ADMIN") return Result.failure(Exception("No autorizado"))
+            if (!isDemoAdmin && adminRole != "ADMIN") return Result.failure(Exception("No autorizado"))
 
             firestore.collection(COLLECTION).document(guardianUid).set(
                 mapOf(

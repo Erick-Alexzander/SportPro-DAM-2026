@@ -2,13 +2,16 @@ package devs.grupo5.sportpro.data.repository
 
 import android.util.Log
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import devs.grupo5.sportpro.data.model.AdminAccount
 import devs.grupo5.sportpro.data.model.UserProfile
 import devs.grupo5.sportpro.data.model.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +37,16 @@ class FirebaseAuthRepository private constructor() : AuthRepository {
             val firebaseUser = firebaseAuth.currentUser
             if (firebaseUser != null) {
                 if (isRegistering.get()) return@addAuthStateListener
-                
+
+                // La cuenta de demostración del admin no tiene documento en users/{uid}:
+                // su perfil se deriva de la sesión de Firebase Auth.
+                if (AdminAccount.isAdminEmail(firebaseUser.email)) {
+                    if (auth.currentUser?.uid == firebaseUser.uid) {
+                        _currentUser.value = AdminAccount.profile(firebaseUser.uid)
+                    }
+                    return@addAuthStateListener
+                }
+
                 fetchUserProfile(firebaseUser.uid) { profile ->
                     // Verificar que no cerró sesión o cambió de cuenta durante la consulta
                     if (auth.currentUser?.uid == firebaseUser.uid && !isRegistering.get()) {
@@ -88,9 +100,20 @@ class FirebaseAuthRepository private constructor() : AuthRepository {
 
     override suspend fun login(email: String, password: String): Result<UserProfile> {
         return try {
-            val authResult = auth.signInWithEmailAndPassword(email.trim(), password).await()
+            val normalizedEmail = email.trim().lowercase()
+            val authResult = if (AdminAccount.isAdminEmail(normalizedEmail)) {
+                signInOrCreateAdminAccount(normalizedEmail, password)
+            } else {
+                auth.signInWithEmailAndPassword(normalizedEmail, password).await()
+            }
             val firebaseUser = authResult.user
             if (firebaseUser != null) {
+                if (AdminAccount.isAdminEmail(firebaseUser.email)) {
+                    val adminProfile = AdminAccount.profile(firebaseUser.uid)
+                    _currentUser.value = adminProfile
+                    return Result.success(adminProfile)
+                }
+
                 val doc = firestore.collection("users").document(firebaseUser.uid).get().await()
                 if (doc.exists()) {
                     // Validación estricta de rol
@@ -137,6 +160,25 @@ class FirebaseAuthRepository private constructor() : AuthRepository {
         }
     }
 
+    /**
+     * Crea la cuenta de demostración del administrador la primera vez que se usa
+     * y, en accesos posteriores, inicia sesión con ella normalmente.
+     */
+    private suspend fun signInOrCreateAdminAccount(
+        email: String,
+        password: String
+    ): AuthResult = try {
+        auth.signInWithEmailAndPassword(email, password).await()
+    } catch (e: FirebaseAuthException) {
+        if (password != AdminAccount.PASSWORD) throw e
+        try {
+            auth.createUserWithEmailAndPassword(email, password).await()
+        } catch (collision: FirebaseAuthUserCollisionException) {
+            // La cuenta ya existía pero la contraseña no coincide: devolvemos el error real.
+            auth.signInWithEmailAndPassword(email, password).await()
+        }
+    }
+
     override suspend fun register(
         firstName: String,
         lastName: String,
@@ -150,6 +192,9 @@ class FirebaseAuthRepository private constructor() : AuthRepository {
         }
 
         val normalizedEmail = email.lowercase().trim()
+        if (AdminAccount.isAdminEmail(normalizedEmail)) {
+            return Result.failure(Exception("Este correo está reservado para la administración."))
+        }
         var firebaseUser: FirebaseUser? = null
         
         isRegistering.set(true)
