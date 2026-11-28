@@ -480,7 +480,7 @@ fun MatchDetailScreen(
                         )
                     }
                 } else {
-                    val sortedEvents = match.events.sortedBy { it.minute }
+                    val sortedEvents = match.events.sortedByDescending { it.minute }
                     sortedEvents.forEach { ev ->
                         DetailedMatchEventItem(event = ev)
                         Spacer(modifier = Modifier.height(8.dp))
@@ -635,7 +635,7 @@ fun MatchDetailScreen(
                     if (match.events.isEmpty()) {
                         Text("Aún no hay eventos en la cronología.", color = SportProTextMuted, fontSize = 13.sp)
                     } else {
-                        val sortedEvents = match.events.sortedBy { it.minute }
+                        val sortedEvents = match.events.sortedByDescending { it.minute }
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(sortedEvents, key = { it.id }) { ev ->
                                 DetailedMatchEventItem(event = ev)

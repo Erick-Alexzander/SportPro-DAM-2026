@@ -16,6 +16,15 @@ private val MONTH_ABBREVIATIONS = listOf(
 )
 private val EVENT_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.forLanguageTag("es-PE"))
 
+data class ParentMatchEvent(
+    val minute: Int = 0,
+    val eventType: String = "",
+    val player: String = "",
+    val team: String = "",
+    val detail: String = "",
+    val status: String = ""
+)
+
 /**
  * Evento del calendario visto por el apoderado (entrenamientos y partidos del menor).
  * La fecha es real: día, mes y hora se derivan de [startAt] para que el calendario no quede
@@ -28,7 +37,11 @@ data class ParentEvent(
     val title: String,
     val subtitle: String,
     val place: String,
-    val category: String = ""
+    val category: String = "",
+    val status: String = "",
+    val homeScore: Int? = null,
+    val awayScore: Int? = null,
+    val events: List<ParentMatchEvent> = emptyList()
 ) {
     val day: String
         get() = startAt.dayOfMonth.toString().padStart(2, '0')
@@ -38,6 +51,12 @@ data class ParentEvent(
 
     val time: String
         get() = EVENT_TIME.format(startAt)
+
+    val hasScore: Boolean
+        get() = homeScore != null && awayScore != null
+
+    val scoreText: String
+        get() = if (hasScore) "$homeScore - $awayScore" else ""
 
     fun isPast(now: LocalDateTime = LocalDateTime.now()): Boolean = startAt.isBefore(now)
 }

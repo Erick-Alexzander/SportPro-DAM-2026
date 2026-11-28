@@ -24,11 +24,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import devs.grupo5.sportpro.data.model.Match
 import devs.grupo5.sportpro.presentation.player.components.PlayerBottomNavigationBar
 import devs.grupo5.sportpro.presentation.player.components.PlayerTab
 import devs.grupo5.sportpro.presentation.player.theme.PlayerBackground
@@ -73,77 +77,47 @@ internal data class PlayerMatch(
 
 private val filterOptions = listOf("Todos", "Programado", "En vivo", "Finalizado")
 
-internal val sampleMatches = listOf(
-    PlayerMatch(
-        id = "m1",
-        status = "En vivo",
-        category = "Primera",
-        date = "2024-11-02",
-        time = "15:00",
-        leftTeam = "SportPro",
+private fun Match.toPlayerMatch(teamName: String): PlayerMatch {
+    val homeName = if (isHome) teamName else rival
+    val awayName = if (isHome) rival else teamName
+    return PlayerMatch(
+        id = id,
+        status = status,
+        category = category,
+        date = date,
+        time = time,
+        leftTeam = homeName,
         leftRole = "Local",
-        rightTeam = "Club Deportivo Norte",
+        rightTeam = awayName,
         rightRole = "Visitante",
-        leftScore = 2,
-        rightScore = 1,
-        location = "Estadio Municipal"
-    ),
-    PlayerMatch(
-        id = "m2",
-        status = "Finalizado",
-        category = "Primera",
-        date = "2024-10-26",
-        time = "11:00",
-        leftTeam = "SportPro",
-        leftRole = "Visitante",
-        rightTeam = "Atlético Sur",
-        rightRole = "Local",
-        leftScore = 1,
-        rightScore = 3,
-        location = "Cancha Sur"
-    ),
-    PlayerMatch(
-        id = "m3",
-        status = "Programado",
-        category = "Primera",
-        date = "2024-11-09",
-        time = "10:00",
-        leftTeam = "SportPro",
-        leftRole = "Local",
-        rightTeam = "Deportes Centro",
-        rightRole = "Visitante",
-        leftScore = null,
-        rightScore = null,
-        location = "Estadio Central"
-    ),
-    PlayerMatch(
-        id = "m4",
-        status = "Programado",
-        category = "Sub-15",
-        date = "2024-11-09",
-        time = "09:00",
-        leftTeam = "SportPro",
-        leftRole = "Visitante",
-        rightTeam = "Los Tigres",
-        rightRole = "Local",
-        leftScore = null,
-        rightScore = null,
-        location = "Cancha Norte"
+        leftScore = homeScore,
+        rightScore = awayScore,
+        location = stadium
     )
-)
+}
 
 @Composable
 fun MatchesScreen(
     onBackClick: () -> Unit = {},
     onMatchClick: (String) -> Unit = {},
-    onTabSelected: (PlayerTab) -> Unit = {}
+    onTabSelected: (PlayerTab) -> Unit = {},
+    viewModel: PlayerMatchesViewModel = viewModel()
 ) {
     var selectedFilter by remember { mutableStateOf("Todos") }
 
+    val matches by viewModel.matches.collectAsState()
+    val teamName by viewModel.teamName.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
+
+    val playerMatches = remember(matches, teamName) {
+        matches.map { it.toPlayerMatch(teamName) }
+    }
+
     val filteredMatches = if (selectedFilter == "Todos") {
-        sampleMatches
+        playerMatches
     } else {
-        sampleMatches.filter { it.status.equals(selectedFilter, ignoreCase = true) }
+        playerMatches.filter { it.status.equals(selectedFilter, ignoreCase = true) }
     }
 
     SportProPlayerTheme {
@@ -199,7 +173,26 @@ fun MatchesScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                if (filteredMatches.isEmpty()) {
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = PlayerNeonGreen)
+                    }
+                } else if (errorMessage != null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = errorMessage ?: "No se pudieron cargar los partidos.",
+                            color = PlayerTextMuted,
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else if (filteredMatches.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center

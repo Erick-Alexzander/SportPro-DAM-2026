@@ -239,6 +239,44 @@ private fun ParentEventCard(
                     lineHeight = 19.sp
                 )
 
+                if (isMatch && (event.status.isNotBlank() || event.scoreText.isNotBlank())) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (event.scoreText.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(ParentWarning.copy(alpha = 0.18f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = event.scoreText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ParentWarning
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        if (event.status.isNotBlank()) {
+                            Text(
+                                text = event.status,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ParentTextSecondary
+                            )
+                        }
+                        if (event.events.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${event.events.size} eventos",
+                                fontSize = 11.sp,
+                                color = ParentTextMuted
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {

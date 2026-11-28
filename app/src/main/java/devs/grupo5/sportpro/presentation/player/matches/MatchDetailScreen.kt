@@ -2,7 +2,6 @@ package devs.grupo5.sportpro.presentation.player.matches
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,23 +20,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import devs.grupo5.sportpro.data.model.AiSummary
+import devs.grupo5.sportpro.data.model.Match
+import devs.grupo5.sportpro.data.model.MatchEvent
 import devs.grupo5.sportpro.presentation.player.components.PlayerBottomNavigationBar
 import devs.grupo5.sportpro.presentation.player.components.PlayerTab
 import devs.grupo5.sportpro.presentation.player.theme.PlayerBackground
@@ -54,63 +57,23 @@ import devs.grupo5.sportpro.presentation.player.theme.PlayerTextSecondary
 import devs.grupo5.sportpro.presentation.player.theme.PlayerWarning
 import devs.grupo5.sportpro.presentation.player.theme.SportProPlayerTheme
 
-private data class TimelineEvent(
-    val id: String,
-    val minute: String,
-    val type: EventType,
-    val player: String,
-    val subtitle: String,
-    val tags: List<EventTag>
-)
-
-private enum class EventType { GOAL, YELLOW_CARD }
-
 private data class EventTag(val label: String, val kind: TagKind)
 
 private enum class TagKind { LOCAL, AWAY, PENDING }
-
-private val timelineEvents = listOf(
-    TimelineEvent(
-        id = "e1",
-        minute = "12'",
-        type = EventType.GOAL,
-        player = "Carlos Mendoza",
-        subtitle = "Coach Ramírez",
-        tags = listOf(EventTag("Local", TagKind.LOCAL))
-    ),
-    TimelineEvent(
-        id = "e2",
-        minute = "28'",
-        type = EventType.YELLOW_CARD,
-        player = "J. Perez (Rival)",
-        subtitle = "Coach Ramírez",
-        tags = listOf(EventTag("Vis.", TagKind.AWAY))
-    ),
-    TimelineEvent(
-        id = "e3",
-        minute = "35'",
-        type = EventType.GOAL,
-        player = "Desconocido",
-        subtitle = "Coach Ramírez",
-        tags = listOf(EventTag("Vis.", TagKind.AWAY), EventTag("Pendiente", TagKind.PENDING))
-    ),
-    TimelineEvent(
-        id = "e4",
-        minute = "67'",
-        type = EventType.GOAL,
-        player = "Diego Herrera",
-        subtitle = "Coach Ramírez",
-        tags = listOf(EventTag("Local", TagKind.LOCAL))
-    )
-)
 
 @Composable
 fun MatchDetailScreen(
     matchId: String = "",
     onBackClick: () -> Unit = {},
-    onTabSelected: (PlayerTab) -> Unit = {}
+    onTabSelected: (PlayerTab) -> Unit = {},
+    viewModel: PlayerMatchesViewModel = viewModel()
 ) {
-    val match = sampleMatches.find { it.id == matchId } ?: sampleMatches.first()
+    val matches by viewModel.matches.collectAsState()
+    val teamName by viewModel.teamName.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
+
+    val match = matches.find { it.id == matchId }
 
     SportProPlayerTheme {
         Scaffold(
@@ -122,31 +85,100 @@ fun MatchDetailScreen(
                 )
             }
         ) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item {
-                    MatchDetailTopBar(onBackClick = onBackClick)
+            when {
+                isLoading -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = PlayerNeonGreen)
                 }
 
-                item {
-                    ScoreboardCard(match = match)
+                errorMessage != null -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = errorMessage ?: "No se pudo cargar el partido.",
+                        color = PlayerTextMuted,
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center
+                    )
                 }
 
-                item {
-                    TimelineHeader(onSeeAllClick = {})
+                match == null -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Partido no encontrado.",
+                        color = PlayerTextMuted,
+                        fontSize = 15.sp
+                    )
                 }
 
-                items(timelineEvents, key = { it.id }) { event ->
-                    TimelineEventRow(event = event)
-                }
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        MatchDetailTopBar(status = match.status, onBackClick = onBackClick)
+                    }
 
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    item {
+                        ScoreboardCard(match = match, teamName = teamName)
+                    }
+
+                    item {
+                        TimelineHeader()
+                    }
+
+                    if (match.events.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(PlayerSurface)
+                                    .padding(20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Aún no hay eventos registrados para este partido.",
+                                    color = PlayerTextMuted,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    } else {
+                        val sortedEvents = match.events.sortedByDescending { it.minute }
+                        items(
+                            items = sortedEvents,
+                            key = { it.id.ifBlank { "${it.minute}-${it.eventType}-${it.player}" } }
+                        ) { event ->
+                            TimelineEventRow(event = event, match = match)
+                        }
+                    }
+
+                    match.aiSummary?.let { summary ->
+                        item {
+                            AiSummaryCard(summary = summary)
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                 }
             }
         }
@@ -154,7 +186,13 @@ fun MatchDetailScreen(
 }
 
 @Composable
-private fun MatchDetailTopBar(onBackClick: () -> Unit) {
+private fun MatchDetailTopBar(status: String, onBackClick: () -> Unit) {
+    val title = when (status.lowercase()) {
+        "en vivo" -> "Partido En Vivo"
+        "finalizado" -> "Partido Finalizado"
+        else -> "Detalle del Partido"
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -169,7 +207,7 @@ private fun MatchDetailTopBar(onBackClick: () -> Unit) {
             )
         }
         Text(
-            text = "Partido En Vivo",
+            text = title,
             modifier = Modifier.weight(1f),
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
@@ -186,7 +224,18 @@ private fun MatchDetailTopBar(onBackClick: () -> Unit) {
 }
 
 @Composable
-private fun ScoreboardCard(match: PlayerMatch) {
+private fun ScoreboardCard(match: Match, teamName: String) {
+    val homeName = if (match.isHome) teamName else match.rival
+    val awayName = if (match.isHome) match.rival else teamName
+    val isLive = match.status.equals("En vivo", ignoreCase = true)
+    val isFinished = match.status.equals("Finalizado", ignoreCase = true)
+    val statusColor = if (isLive) PlayerNeonGreen else PlayerBlueLight
+    val scoreText = if (match.homeScore != null && match.awayScore != null) {
+        "${match.homeScore} - ${match.awayScore}"
+    } else {
+        "VS"
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -203,29 +252,24 @@ private fun ScoreboardCard(match: PlayerMatch) {
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(PlayerNeonGreen)
+                        .background(statusColor)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "EN VIVO",
+                    text = match.status.uppercase(),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = PlayerNeonGreen
+                    color = statusColor
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                IconButton(onClick = {}) {
-                    Icon(
-                        imageVector = Icons.Default.Pause,
-                        contentDescription = "Pausar",
-                        tint = PlayerTextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
                 Text(
-                    text = "01:14",
+                    text = when {
+                        isLive -> "Min ${match.currentMinute}'"
+                        isFinished -> "Final"
+                        else -> match.time
+                    },
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
                     color = PlayerTextPrimary
                 )
             }
@@ -237,17 +281,13 @@ private fun ScoreboardCard(match: PlayerMatch) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TeamColumn(
-                    name = match.leftTeam,
-                    role = match.leftRole,
+                    name = homeName,
+                    role = "Local",
                     modifier = Modifier.weight(1f)
                 )
 
                 Text(
-                    text = if (match.leftScore != null && match.rightScore != null) {
-                        "${match.leftScore} - ${match.rightScore}"
-                    } else {
-                        "VS"
-                    },
+                    text = scoreText,
                     modifier = Modifier.padding(horizontal = 10.dp),
                     fontSize = 34.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -255,8 +295,8 @@ private fun ScoreboardCard(match: PlayerMatch) {
                 )
 
                 TeamColumn(
-                    name = match.rightTeam,
-                    role = match.rightRole,
+                    name = awayName,
+                    role = "Visitante",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -264,7 +304,13 @@ private fun ScoreboardCard(match: PlayerMatch) {
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Min 74' · ${match.category} · ${match.location}",
+                text = buildString {
+                    if (isLive) append("Min ${match.currentMinute}' · ")
+                    if (match.date.isNotBlank()) append("${match.date} · ")
+                    if (match.time.isNotBlank()) append("${match.time} · ")
+                    append(match.category)
+                    if (match.stadium.isNotBlank()) append(" · ${match.stadium}")
+                },
                 modifier = Modifier.fillMaxWidth(),
                 fontSize = 12.sp,
                 color = PlayerTextSecondary,
@@ -301,7 +347,7 @@ private fun TeamColumn(
 }
 
 @Composable
-private fun TimelineHeader(onSeeAllClick: () -> Unit) {
+private fun TimelineHeader() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -315,18 +361,23 @@ private fun TimelineHeader(onSeeAllClick: () -> Unit) {
             fontWeight = FontWeight.Bold,
             color = PlayerTextPrimary
         )
-        Text(
-            text = "Ver todo",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = PlayerNeonGreen,
-            modifier = Modifier.clickable { onSeeAllClick() }
-        )
     }
 }
 
 @Composable
-private fun TimelineEventRow(event: TimelineEvent) {
+private fun TimelineEventRow(event: MatchEvent, match: Match) {
+    val isHomeEvent = event.team.equals("Local", ignoreCase = true) == match.isHome
+    val statusLabel = when {
+        event.status.equals("Anulado", ignoreCase = true) -> "Anulado"
+        event.status.equals("Corregido", ignoreCase = true) -> "Corregido"
+        event.status.equals("Pendiente", ignoreCase = true) -> "Pendiente"
+        else -> null
+    }
+    val subtitle = listOfNotNull(
+        event.eventType.takeIf { it.isNotBlank() },
+        event.detail.takeIf { it.isNotBlank() }
+    ).joinToString(" · ")
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -341,34 +392,45 @@ private fun TimelineEventRow(event: TimelineEvent) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = event.minute,
-                modifier = Modifier.width(34.dp),
+                text = "${event.minute}'",
+                modifier = Modifier.width(40.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = PlayerNeonGreen
             )
 
-            EventIcon(type = event.type)
+            Text(
+                text = event.icon.ifBlank { "•" },
+                fontSize = 18.sp
+            )
 
             Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = event.player,
+                    text = event.player.ifBlank { event.eventType },
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = PlayerTextPrimary
                 )
-                Text(
-                    text = event.subtitle,
-                    fontSize = 11.sp,
-                    color = PlayerTextMuted
-                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = PlayerTextMuted
+                    )
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                event.tags.forEach { tag ->
-                    EventTagBadge(tag = tag)
+                EventTagBadge(
+                    tag = EventTag(
+                        label = if (isHomeEvent) "Local" else "Vis.",
+                        kind = if (isHomeEvent) TagKind.LOCAL else TagKind.AWAY
+                    )
+                )
+                statusLabel?.let {
+                    EventTagBadge(tag = EventTag(label = it, kind = TagKind.PENDING))
                 }
             }
         }
@@ -376,24 +438,51 @@ private fun TimelineEventRow(event: TimelineEvent) {
 }
 
 @Composable
-private fun EventIcon(type: EventType) {
-    when (type) {
-        EventType.GOAL -> {
-            Icon(
-                imageVector = Icons.Default.SportsSoccer,
-                contentDescription = "Gol",
-                tint = PlayerTextPrimary,
-                modifier = Modifier.size(20.dp)
+private fun AiSummaryCard(summary: AiSummary) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, PlayerBorder, RoundedCornerShape(16.dp)),
+        colors = CardDefaults.cardColors(containerColor = PlayerSurface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Resumen del partido",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = PlayerNeonGreen
             )
-        }
 
-        EventType.YELLOW_CARD -> {
-            Box(
-                modifier = Modifier
-                    .size(width = 14.dp, height = 19.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(PlayerWarning)
-            )
+            if (summary.introduction.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = summary.introduction,
+                    fontSize = 13.sp,
+                    color = PlayerTextPrimary,
+                    lineHeight = 19.sp
+                )
+            }
+
+            if (summary.development.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = summary.development,
+                    fontSize = 13.sp,
+                    color = PlayerTextSecondary,
+                    lineHeight = 19.sp
+                )
+            }
+
+            if (summary.highlights.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = summary.highlights,
+                    fontSize = 13.sp,
+                    color = PlayerTextPrimary,
+                    lineHeight = 19.sp
+                )
+            }
         }
     }
 }

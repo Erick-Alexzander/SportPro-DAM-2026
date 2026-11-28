@@ -7,11 +7,11 @@ import java.time.Period
 const val MINOR_MAX_AGE = 18
 
 private val ISO_DATE = Regex("""^\d{4}-\d{2}-\d{2}$""")
-private val LATIN_DATE = Regex("""^(\d{2})/(\d{2})/(\d{4})$""")
+private val LATIN_DATE = Regex("""^(\d{2})[-/](\d{2})[-/](\d{4})$""")
 
 /**
  * Normaliza una fecha de nacimiento al formato ISO (yyyy-MM-dd).
- * Acepta el formato ISO y el formato latino (dd/MM/yyyy) usado en los formularios.
+ * Acepta el formato ISO y el formato latino (dd-MM-yyyy o dd/MM/yyyy) usado en los formularios.
  */
 fun String.normalizeBirthDate(): String {
     val value = trim()
@@ -20,6 +20,25 @@ fun String.normalizeBirthDate(): String {
     val match = LATIN_DATE.matchEntire(value) ?: return value
     val (day, month, year) = match.destructured
     return "$year-$month-$day"
+}
+
+/**
+ * Convierte cualquier fecha válida al formato visible Día-Mes-Año ("dd-MM-yyyy").
+ */
+fun String.toDisplayBirthDate(): String {
+    val date = parseBirthDateOrNull() ?: return this
+    val day = date.dayOfMonth.toString().padStart(2, '0')
+    val month = date.monthValue.toString().padStart(2, '0')
+    return "$day-$month-${date.year}"
+}
+
+/**
+ * Formatea un LocalDate al formato Día-Mes-Año ("dd-MM-yyyy").
+ */
+fun LocalDate.toDisplayBirthDate(): String {
+    val day = dayOfMonth.toString().padStart(2, '0')
+    val month = monthValue.toString().padStart(2, '0')
+    return "$day-$month-$year"
 }
 
 /**
@@ -33,7 +52,8 @@ fun String.parseBirthDateOrNull(): LocalDate? {
         when {
             ISO_DATE.matches(value) -> LocalDate.parse(value)
             LATIN_DATE.matches(value) -> {
-                val (day, month, year) = LATIN_DATE.matchEntire(value)!!.destructured
+                val match = LATIN_DATE.matchEntire(value)!!
+                val (day, month, year) = match.destructured
                 LocalDate.of(year.toInt(), month.toInt(), day.toInt())
             }
             else -> null
@@ -49,7 +69,7 @@ fun String.ageInYears(today: LocalDate = LocalDate.now()): Int? {
 }
 
 /**
- * Indica si el texto corresponde a una fecha de nacimiento válida (ISO o dd/MM/yyyy),
+ * Indica si el texto corresponde a una fecha de nacimiento válida (ISO, dd-MM-yyyy o dd/MM/yyyy),
  * no futura y con un año razonable.
  */
 fun String.isValidBirthDate(today: LocalDate = LocalDate.now()): Boolean {

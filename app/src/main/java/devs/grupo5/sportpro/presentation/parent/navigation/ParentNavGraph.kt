@@ -27,6 +27,7 @@ import devs.grupo5.sportpro.data.repository.ParentRepository
 import devs.grupo5.sportpro.presentation.auth.AuthViewModel
 import devs.grupo5.sportpro.presentation.parent.announcements.ParentAnnouncementsScreen
 import devs.grupo5.sportpro.presentation.parent.calendar.ParentCalendarScreen
+import devs.grupo5.sportpro.presentation.parent.calendar.ParentEventType
 import devs.grupo5.sportpro.presentation.parent.children.ChildScreen
 import devs.grupo5.sportpro.presentation.parent.components.ParentBottomNavigationBar
 import devs.grupo5.sportpro.presentation.parent.components.ParentStatsFab
@@ -174,8 +175,23 @@ fun ParentMainContainerScreen(
                         childCategory = selectedChild?.category.orEmpty(),
                         events = calendarEvents,
                         onEventClick = { event ->
-                            eventMessage = "${event.type.label} · ${event.day} ${event.month} ${event.time}\n" +
-                                "${event.title}\n${event.subtitle} · ${event.place}"
+                            val details = buildString {
+                                append("${event.type.label} · ${event.day} ${event.month} ${event.time}\n")
+                                append("${event.title}\n${event.subtitle} · ${event.place}")
+                                if (event.type == ParentEventType.PARTIDO) {
+                                    if (event.status.isNotBlank()) append("\n\nEstado: ${event.status}")
+                                    if (event.scoreText.isNotBlank()) append("\nResultado: ${event.scoreText}")
+                                    if (event.events.isNotEmpty()) {
+                                        append("\n\nEventos:")
+                                        event.events.sortedByDescending { it.minute }.forEach { matchEvent ->
+                                            append("\n• ${matchEvent.minute}' ${matchEvent.eventType}")
+                                            if (matchEvent.player.isNotBlank()) append(" - ${matchEvent.player}")
+                                            if (matchEvent.detail.isNotBlank()) append(" (${matchEvent.detail})")
+                                        }
+                                    }
+                                }
+                            }
+                            eventMessage = details
                         }
                     )
                 }

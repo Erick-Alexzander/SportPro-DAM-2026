@@ -48,8 +48,17 @@ service cloud.firestore {
     function isParentLinkedToTeam(teamId) {
       return isParent()
         && exists(/databases/$(database)/documents/parentAccess/$(request.auth.uid))
-        && get(/databases/$(database)/documents/parentAccess/$(request.auth.uid)).data.get('teamIds', []).hasAny([teamId]);
+        && 
+get(/databases/$(database)/documents/parentAccess/$(request.auth.uid)).data.get('teamIds', []).hasAny([teamId]);
     }
+
+    function isPlayerLinkedToTeam(teamId) {
+      return isPlayer()
+        && exists(/databases/$(database)/documents/userPlayerLinks/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/players/$(get(/databases/$(database)/documents/userPlayerLinks/$(request.auth.uid)).data.playerId))
+        && get(/databases/$(database)/documents/players/$(get(/databases/$(database)/documents/userPlayerLinks/$(request.auth.uid)).data.playerId)).data.get('teamId', null) == teamId;
+    }
+
 
     // --- REGLAS PARA USUARIOS (PERFILES) ---
 
@@ -116,7 +125,7 @@ service cloud.firestore {
 
     match /teams/{teamId} {
       allow get, list: if signedIn()
-        && (resource.data.ownerUid == request.auth.uid || isParentLinkedToTeam(teamId));
+        && (resource.data.ownerUid == request.auth.uid || isParentLinkedToTeam(teamId) || isPlayerLinkedToTeam(teamId));
 
       allow create: if isTrainer()
         && request.resource.data.keys().hasAll([
@@ -176,7 +185,12 @@ service cloud.firestore {
       allow get, list: if signedIn()
         && (
           resource.data.ownerUid == request.auth.uid ||
-          isLinkedGuardian(resource.data)
+          isLinkedGuardian(resource.data) ||
+          (isPlayer() && (
+            resource.data.get('linkedAuthId', null) == request.auth.uid ||
+            (exists(/databases/$(database)/documents/playerAccountLinks/$(playerId)) &&
+              get(/databases/$(database)/documents/playerAccountLinks/$(playerId)).data.userUid == request.auth.uid)
+          ))
         );
 
       allow create: if isTrainer()
@@ -377,7 +391,7 @@ service cloud.firestore {
     // --- REGLAS PARA PARTIDOS ---
 
     match /matches/{matchId} {
-      allow get, list: if isOwner(resource.data) || isParentLinkedToTeam(resource.data.teamId);
+      allow get, list: if isOwner(resource.data) || isParentLinkedToTeam(resource.data.teamId) || isPlayerLinkedToTeam(resource.data.teamId);
 
       allow create: if isTrainer()
         && request.resource.data.ownerUid == request.auth.uid

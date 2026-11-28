@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import devs.grupo5.sportpro.data.model.ChildStats
 import devs.grupo5.sportpro.data.model.GuardianProfile
-import devs.grupo5.sportpro.data.model.GuardianTitle
 import devs.grupo5.sportpro.data.model.LinkedChild
 import devs.grupo5.sportpro.data.model.ParentPayment
 import devs.grupo5.sportpro.data.model.ParentNotification
@@ -65,6 +64,8 @@ import devs.grupo5.sportpro.data.model.isValidMinorBirthDate
 import devs.grupo5.sportpro.data.model.isValidPeruvianMobile
 import devs.grupo5.sportpro.data.model.nationalPeruvianMobile
 import devs.grupo5.sportpro.data.model.normalizeBirthDate
+import devs.grupo5.sportpro.data.model.parseBirthDateOrNull
+import devs.grupo5.sportpro.data.model.toDisplayBirthDate
 import devs.grupo5.sportpro.data.repository.ChildLinkResult
 import devs.grupo5.sportpro.presentation.parent.components.ParentMetricTile
 import devs.grupo5.sportpro.presentation.parent.components.ParentStatusPill
@@ -94,7 +95,7 @@ fun RegisterChildDialog(
     var firstName by rememberSaveable { mutableStateOf(initialChild?.firstName.orEmpty()) }
     var lastName by rememberSaveable { mutableStateOf(initialChild?.lastName.orEmpty()) }
     var category by rememberSaveable { mutableStateOf(initialChild?.category ?: "Sub-15") }
-    var birthDate by rememberSaveable { mutableStateOf(initialChild?.birthDateIso.orEmpty()) }
+    var birthDate by rememberSaveable { mutableStateOf(initialChild?.birthDate?.toDisplayBirthDate().orEmpty()) }
     var jerseyNumber by rememberSaveable { mutableStateOf(initialChild?.jerseyNumber?.takeIf { it > 0 }?.toString().orEmpty()) }
     var position by rememberSaveable { mutableStateOf(initialChild?.position ?: "DEL") }
     var parentRelation by rememberSaveable { mutableStateOf(initialChild?.parentRelation.orEmpty()) }
@@ -160,7 +161,7 @@ fun RegisterChildDialog(
                             label = "FECHA NAC.",
                             value = birthDate,
                             onValueChange = {},
-                            placeholder = "2010-05-18",
+                            placeholder = "18-05-2010",
                             readOnly = true,
                             isError = showErrors && !birthDate.isValidMinorBirthDate()
                         )
@@ -730,7 +731,7 @@ fun ChildPhysicalDataDialog(
     onDismiss: () -> Unit = {},
     onSave: (LinkedChild) -> Unit = {}
 ) {
-    var birthDate by remember { mutableStateOf(child.birthDateIso) }
+    var birthDate by remember { mutableStateOf(child.birthDate.toDisplayBirthDate()) }
     var height by remember { mutableStateOf(child.heightCm.takeIf { it > 0 }?.toString().orEmpty()) }
     var weight by remember { mutableStateOf(child.weightKg.takeIf { it > 0 }?.toString().orEmpty()) }
     var showErrors by remember { mutableStateOf(false) }
@@ -776,7 +777,7 @@ fun ChildPhysicalDataDialog(
                             label = "FECHA NAC.",
                             value = birthDate,
                             onValueChange = {},
-                            placeholder = "2010-05-18",
+                            placeholder = "18-05-2010",
                             readOnly = true,
                             isError = showErrors && !birthDate.isValidMinorBirthDate()
                         )
@@ -810,7 +811,7 @@ fun ChildPhysicalDataDialog(
                 }
 
                 Text(
-                    text = "La fecha de nacimiento admite el formato aaaa-mm-dd o dd/mm/aaaa.",
+                    text = "La fecha de nacimiento admite el formato dd-mm-aaaa o dd/mm/aaaa (Día-Mes-Año).",
                     fontSize = 11.sp,
                     color = ParentTextMuted
                 )
@@ -1250,7 +1251,7 @@ fun ParentDatePickerDialog(
         fechaMinima.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
     }
 
-    val initialDate = runCatching { java.time.LocalDate.parse(initialDateStr) }.getOrNull()
+    val initialDate = initialDateStr.parseBirthDateOrNull()
 
     val datePickerState = androidx.compose.material3.rememberDatePickerState(
         initialSelectedDateMillis = initialDate
@@ -1277,7 +1278,7 @@ fun ParentDatePickerDialog(
                         val date = java.time.Instant.ofEpochMilli(millis)
                             .atZone(java.time.ZoneOffset.UTC)
                             .toLocalDate()
-                        onDateSelected(date.toString())
+                        onDateSelected(date.toDisplayBirthDate())
                     }
                     onDismiss()
                 },
