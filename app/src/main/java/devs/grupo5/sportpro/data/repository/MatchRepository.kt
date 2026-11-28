@@ -7,6 +7,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+data class PlayerMatchSnapshot(
+    val teamName: String = "SportPro",
+    val matches: List<Match> = emptyList()
+)
+
 interface MatchRepository {
     val matches: StateFlow<List<Match>>
     val syncError: StateFlow<String?>
@@ -22,6 +27,7 @@ interface MatchRepository {
     suspend fun generateAiSummary(matchId: String): Result<AiSummary>
     suspend fun updateAiSummary(matchId: String, aiSummary: AiSummary): Result<Unit>
     suspend fun approveAiSummary(matchId: String): Result<Unit>
+    suspend fun getPlayerMatchSnapshot(): Result<PlayerMatchSnapshot>
 }
 
 class MockMatchRepository private constructor() : MatchRepository {
@@ -143,9 +149,9 @@ class MockMatchRepository private constructor() : MatchRepository {
     )
 
     private val initialSummaryFinished = AiSummary(
-        introduction = "Encuentro oficial disputado en el Estadio Bicentenario por la categoría Primera entre Atlético Nacional y SportPro, finalizado con un marcador de 1 - 3.",
-        development = "Anotaciones en planilla: 8' Gol del Rival #10 (Local); 22' Gol de Carlos Mendoza (Visitante - Corregido); 55' Gol de Felipe Muñoz (Visitante); 78' Gol de Carlos Mendoza (Visitante). A los 82', la tarjeta roja mostrada al Rival #4 fue anulada tras revisión.",
-        highlights = "• Doblete anotado por Carlos Mendoza (22', 78').\n• Anotación de Felipe Muñoz al minuto 55'.\n• Incidencia corregida a los 22' y sanción anulada a los 82'.",
+        introduction = "¡Buenas tardes, amigos del deporte! Desde el Estadio Bicentenario, Atlético Nacional y SportPro regalaron un encuentro de categoría Primera que terminó con el marcador 1 - 3. Un duelo que mantuvo a todos al borde del asiento.",
+        development = "¡Qué partido, señoras y señores! Repasamos las acciones más calientes del encuentro, de la más reciente a la más antigua: A los 82', el árbitro no dudó y expulsó a Rival #4, de Atlético Nacional, con tarjeta roja (Tarjeta anulada por posición adelantada previa). La jugada quedó anulada por el árbitro. ¡Gol! Al minuto 78, Carlos Mendoza, de SportPro, hizo estallar la tribuna con una anotación (Contraataque letal). ¡Gol! Al minuto 55, Felipe Muñoz, de SportPro, hizo estallar la tribuna con una anotación. ¡Gol! Al minuto 22, Carlos Mendoza, de SportPro, hizo estallar la tribuna con una anotación. La acción fue corregida en la planilla. ¡Gol! Al minuto 8, Rival #10, de Atlético Nacional, hizo estallar la tribuna con una anotación (Gol de tiro libre). El árbitro repartió tarjetas a Rival #4. Hubo 1 acción(es) anulada(s) que quedaron en la polémica.",
+        highlights = "• 78' ¡Gol de Carlos Mendoza! Locura total en la tribuna de SportPro.\n• 55' ¡Gol de Felipe Muñoz! Locura total en la tribuna de SportPro.\n• 22' ¡Gol de Carlos Mendoza! Locura total en la tribuna de SportPro.\n• 8' ¡Gol de Rival #10! Locura total en la tribuna de Atlético Nacional.\n• 82' El árbitro anuló la acción de Rival #4 (T. Roja): la polémica se hizo sentir.",
         analysisNote = "Este resumen fue generado exclusivamente con los eventos registrados durante el partido.",
         isApproved = false
     )
@@ -314,11 +320,12 @@ class MockMatchRepository private constructor() : MatchRepository {
         val homeTeam = if (match?.isHome == true) "SportPro" else match?.rival ?: "Local"
         val awayTeam = if (match?.isHome == true) match.rival else "SportPro"
         val scoreText = "${match?.homeScore ?: 0} - ${match?.awayScore ?: 0}"
-        
+        val stadiumText = match?.stadium?.takeIf { it.isNotBlank() } ?: "el escenario del encuentro"
+
         if (match == null || match.events.isEmpty()) {
             val emptySummary = AiSummary(
-                introduction = "Encuentro entre $homeTeam y $awayTeam (Categoría ${match?.category ?: "Primera"}). Marcador final: $scoreText.",
-                development = "No hay eventos registrados en este partido. No es posible generar un resumen narrativo.",
+                introduction = "¡Buenas tardes, amigos del deporte! Desde $stadiumText, $homeTeam y $awayTeam se midieron en un partido de categoría ${match?.category ?: "Primera"} que terminó con el marcador $scoreText.",
+                development = "El encuentro no dejó incidencias registradas en la planilla: no hubo goles ni acciones de peligro que contar, aunque ambos equipos dejaron todo sobre el césped.",
                 highlights = "• Sin incidencias registradas en la planilla.",
                 analysisNote = "Este resumen fue generado exclusivamente con los eventos registrados durante el partido.",
                 isApproved = false
@@ -327,65 +334,87 @@ class MockMatchRepository private constructor() : MatchRepository {
             return Result.success(emptySummary)
         }
 
-        val validEvents = match.events.filter { !it.status.equals("Anulado", ignoreCase = true) }
+        val eventsDesc = match.events.sortedByDescending { it.minute }
+        val validEvents = eventsDesc.filter { !it.status.equals("Anulado", ignoreCase = true) }
         val goals = validEvents.filter { it.eventType.equals("Gol", ignoreCase = true) }
         val cards = validEvents.filter { it.eventType.contains("T.", ignoreCase = true) || it.eventType.contains("Tarjeta", ignoreCase = true) }
         val subs = validEvents.filter { it.eventType.equals("Cambio", ignoreCase = true) }
-        val correctedEvents = match.events.filter { it.status.equals("Corregido", ignoreCase = true) }
-        val annulledEvents = match.events.filter { it.status.equals("Anulado", ignoreCase = true) }
+        val annulledEvents = eventsDesc.filter { it.status.equals("Anulado", ignoreCase = true) }
 
-        val eventsChrono = match.events.joinToString("; ") { ev ->
-            val playerPart = if (ev.player.isNotBlank()) " de ${ev.player}" else ""
-            val detailPart = if (ev.detail.isNotBlank()) " (${ev.detail})" else ""
-            val statusPart = if (ev.status == "Corregido" || ev.status == "Anulado") " [${ev.status}]" else ""
-            "${ev.minute}' ${ev.eventType}$playerPart - ${ev.team}$detailPart$statusPart"
+        fun teamName(team: String): String = when {
+            team.equals("Local", ignoreCase = true) -> homeTeam
+            team.equals("Visitante", ignoreCase = true) -> awayTeam
+            else -> team
         }
 
-        val goalsSummary = if (goals.isNotEmpty()) {
-            "Goles anotados: " + goals.joinToString(", ") { "${it.minute}' ${it.player} (${it.team})" } + "."
-        } else {
-            "No se registraron goles en las incidencias de la planilla."
+        fun narrateEvent(ev: MatchEvent): String {
+            val player = ev.player.ifBlank { "un jugador" }
+            val team = teamName(ev.team)
+            val detail = if (ev.detail.isNotBlank()) " (${ev.detail})" else ""
+            val status = when {
+                ev.status.equals("Anulado", ignoreCase = true) -> " La jugada quedó anulada por el árbitro."
+                ev.status.equals("Corregido", ignoreCase = true) -> " La acción fue corregida en la planilla."
+                else -> ""
+            }
+            val narration = when {
+                ev.eventType.equals("Gol", ignoreCase = true) ->
+                    "¡Gol! Al minuto ${ev.minute}, $player, de $team, hizo estallar la tribuna con una anotación$detail."
+                ev.eventType.contains("Roja", ignoreCase = true) ->
+                    "A los ${ev.minute}', el árbitro no dudó y expulsó a $player, de $team, con tarjeta roja$detail."
+                ev.eventType.contains("Amarilla", ignoreCase = true) || ev.eventType.contains("T.", ignoreCase = true) ->
+                    "A los ${ev.minute}', $player, de $team, vio la tarjeta amarilla tras una infracción$detail."
+                ev.eventType.equals("Cambio", ignoreCase = true) ->
+                    "A los ${ev.minute}', el banquillo movió ficha: ingresó $player para $team$detail."
+                ev.eventType.equals("Penal", ignoreCase = true) ->
+                    "A los ${ev.minute}', se sancionó penal a favor de $team, con $player como protagonista$detail."
+                ev.eventType.equals("Córner", ignoreCase = true) ->
+                    "A los ${ev.minute}', $team generó peligro con un tiro de esquina$detail."
+                ev.eventType.equals("Fuera de juego", ignoreCase = true) ->
+                    "A los ${ev.minute}', el juez de línea levantó la bandera y anuló la jugada por fuera de juego de $team$detail."
+                ev.eventType.equals("Falta", ignoreCase = true) ->
+                    "A los ${ev.minute}', el árbitro cobró falta contra $player, de $team$detail."
+                else ->
+                    "A los ${ev.minute}', $player, de $team, protagonizó una acción de ${ev.eventType.lowercase()}$detail."
+            }
+            return narration + status
         }
 
-        val cardsSummary = if (cards.isNotEmpty()) {
-            " Amonestaciones/Sanciones: " + cards.joinToString(", ") { "${it.minute}' ${it.eventType} para ${it.player} (${it.team})" } + "."
-        } else ""
+        val eventsNarration = eventsDesc.joinToString(" ") { narrateEvent(it) }
 
-        val subsSummary = if (subs.isNotEmpty()) {
-            " Sustituciones realizadas: " + subs.joinToString(", ") { "${it.minute}' ${it.player} (${it.team})" } + "."
-        } else ""
-
-        val correctedText = if (correctedEvents.isNotEmpty()) {
-            " Incidencias corregidas: " + correctedEvents.joinToString("; ") { "${it.minute}' ${it.eventType} de ${it.player}" } + "."
-        } else ""
-
-        val annulledText = if (annulledEvents.isNotEmpty()) {
-            " Sanciones anuladas: " + annulledEvents.joinToString("; ") { "${it.minute}' ${it.eventType} a ${it.player}" } + "."
-        } else ""
+        val developmentText = buildString {
+            append("¡Qué partido, señoras y señores! Repasamos las acciones más calientes del encuentro, de la más reciente a la más antigua: ")
+            append(eventsNarration)
+            if (goals.isEmpty()) {
+                append(" No hubo goles, pero sí mucha intensidad y entrega en cada jugada.")
+            }
+            if (cards.isNotEmpty()) {
+                append(" El árbitro repartió tarjetas a ${cards.joinToString(", ") { it.player.ifBlank { "un jugador" } }}.")
+            }
+            if (subs.isNotEmpty()) {
+                append(" Los entrenadores movieron sus banquillos con ${subs.size} cambio(s).")
+            }
+            if (annulledEvents.isNotEmpty()) {
+                append(" Hubo ${annulledEvents.size} acción(es) anulada(s) que quedaron en la polémica.")
+            }
+        }
 
         val highlightsList = mutableListOf<String>()
-        if (goals.isNotEmpty()) {
-            goals.forEach { g ->
-                highlightsList.add("• Gol de ${g.player} al minuto ${g.minute}' (${g.team}).")
-            }
+        goals.forEach { g ->
+            highlightsList.add("• ${g.minute}' ¡Gol de ${g.player.ifBlank { "un jugador" }}! Locura total en la tribuna de ${teamName(g.team)}.")
         }
-        if (cards.isNotEmpty()) {
-            cards.forEach { c ->
-                highlightsList.add("• ${c.eventType} a ${c.player} al minuto ${c.minute}' (${c.team}).")
-            }
+        cards.forEach { c ->
+            highlightsList.add("• ${c.minute}' ${c.eventType} para ${c.player.ifBlank { "un jugador" }}, de ${teamName(c.team)}: momento caliente del partido.")
         }
-        if (annulledEvents.isNotEmpty()) {
-            annulledEvents.forEach { a ->
-                highlightsList.add("• Sanción anulada: ${a.eventType} a ${a.player} (${a.minute}').")
-            }
+        annulledEvents.forEach { a ->
+            highlightsList.add("• ${a.minute}' El árbitro anuló la acción de ${a.player.ifBlank { "un jugador" }} (${a.eventType}): la polémica se hizo sentir.")
         }
         if (highlightsList.isEmpty()) {
-            highlightsList.add("• Se registraron ${match.events.size} eventos en la planilla oficial.")
+            highlightsList.add("• Partido sin incidencias destacadas, pero con mucha garra sobre el césped.")
         }
 
         val generated = AiSummary(
-            introduction = "Resumen oficial del encuentro entre $homeTeam y $awayTeam (Categoría ${match.category}), finalizado con un marcador de $scoreText.",
-            development = "Cronología de eventos registrados: $eventsChrono. $goalsSummary$cardsSummary$subsSummary$correctedText$annulledText",
+            introduction = "¡Buenas tardes, amigos del deporte! Desde $stadiumText, $homeTeam y $awayTeam regalaron un encuentro de categoría ${match.category} que terminó con el marcador $scoreText. Un duelo que mantuvo a todos al borde del asiento.",
+            development = developmentText,
             highlights = highlightsList.joinToString("\n"),
             analysisNote = "Este resumen fue generado exclusivamente con los eventos registrados durante el partido.",
             isApproved = false
@@ -412,6 +441,15 @@ class MockMatchRepository private constructor() : MatchRepository {
             } else match
         }
         return Result.success(Unit)
+    }
+
+    override suspend fun getPlayerMatchSnapshot(): Result<PlayerMatchSnapshot> {
+        return Result.success(
+            PlayerMatchSnapshot(
+                teamName = "SportPro",
+                matches = _matches.value
+            )
+        )
     }
 
     companion object {

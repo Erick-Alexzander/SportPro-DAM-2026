@@ -21,6 +21,7 @@ import devs.grupo5.sportpro.data.model.UserProfile
 import devs.grupo5.sportpro.data.model.currentPaymentPeriod
 import devs.grupo5.sportpro.presentation.parent.calendar.ParentEvent
 import devs.grupo5.sportpro.presentation.parent.calendar.ParentEventType
+import devs.grupo5.sportpro.presentation.parent.calendar.ParentMatchEvent
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -604,7 +605,25 @@ class FirebaseParentRepository private constructor(private val appContext: Conte
         val category = doc.getString("category").orEmpty()
         val stadium = doc.getString("stadium").orEmpty().ifBlank { "Por definir" }
         val isHome = doc.getBoolean("isHome") ?: true
-        val subtitle = listOf(category, if (isHome) "Local" else "Visitante", stadium).filter { it.isNotBlank() }.joinToString(" ? ")
+        val status = doc.getString("status").orEmpty()
+        val homeScore = doc.getLong("homeScore")?.toInt()
+        val awayScore = doc.getLong("awayScore")?.toInt()
+        val events = (doc.get("events") as? List<*>)
+            ?.mapNotNull { raw ->
+                val map = raw as? Map<*, *> ?: return@mapNotNull null
+                ParentMatchEvent(
+                    minute = (map["minute"] as? Number)?.toInt() ?: 0,
+                    eventType = map["eventType"] as? String ?: "",
+                    player = map["player"] as? String ?: "",
+                    team = map["team"] as? String ?: "",
+                    detail = map["detail"] as? String ?: "",
+                    status = map["status"] as? String ?: ""
+                )
+            }
+            .orEmpty()
+        val subtitle = listOf(category, if (isHome) "Local" else "Visitante", stadium)
+            .filter { it.isNotBlank() }
+            .joinToString(" ? ")
         return ParentEvent(
             id = "mt_${doc.id}",
             type = ParentEventType.PARTIDO,
@@ -612,7 +631,11 @@ class FirebaseParentRepository private constructor(private val appContext: Conte
             title = "vs. $rival",
             subtitle = subtitle,
             place = stadium,
-            category = category
+            category = category,
+            status = status,
+            homeScore = homeScore,
+            awayScore = awayScore,
+            events = events
         )
     }
 

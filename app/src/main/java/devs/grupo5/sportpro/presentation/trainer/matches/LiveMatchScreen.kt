@@ -465,8 +465,8 @@ fun LiveMatchScreen(
                         )
                     }
                 } else {
-                    val sortedEvents = match.events.sortedBy { it.minute }
-                    val recentEvents = sortedEvents.takeLast(4)
+                    val sortedEvents = match.events.sortedByDescending { it.minute }
+                    val recentEvents = sortedEvents.take(4)
                     recentEvents.forEach { ev ->
                         EventRowItem(event = ev)
                         Spacer(modifier = Modifier.height(8.dp))
@@ -577,7 +577,7 @@ fun LiveMatchScreen(
                     if (match.events.isEmpty()) {
                         Text("No hay eventos.", color = SportProTextMuted)
                     } else {
-                        val sortedEvents = match.events.sortedBy { it.minute }
+                        val sortedEvents = match.events.sortedByDescending { it.minute }
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(sortedEvents, key = { it.id }) { ev ->
                                 EventRowItem(event = ev)

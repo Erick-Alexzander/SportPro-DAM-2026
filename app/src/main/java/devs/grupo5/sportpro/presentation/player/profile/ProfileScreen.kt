@@ -43,6 +43,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import devs.grupo5.sportpro.data.model.toDisplayBirthDate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -820,7 +821,7 @@ private fun AccountInfoCard(
             AccountRow(label = "Rol", value = role)
             if (!birthDate.isNullOrBlank()) {
                 DividerRow()
-                AccountRow(label = "Nacimiento", value = birthDate)
+                AccountRow(label = "Nacimiento", value = birthDate.toDisplayBirthDate())
             }
             if (academyLine.isNotBlank()) {
                 DividerRow()

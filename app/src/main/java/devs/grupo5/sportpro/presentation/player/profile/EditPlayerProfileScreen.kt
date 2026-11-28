@@ -53,6 +53,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import devs.grupo5.sportpro.data.model.PlayerAttributes
 import devs.grupo5.sportpro.data.model.PlayerProfile
 import devs.grupo5.sportpro.data.model.PlayerSeasonStats
+import devs.grupo5.sportpro.data.model.toDisplayBirthDate
 import devs.grupo5.sportpro.presentation.player.theme.PlayerBackground
 import devs.grupo5.sportpro.presentation.player.theme.PlayerBorder
 import devs.grupo5.sportpro.presentation.player.theme.PlayerError
@@ -84,7 +85,7 @@ fun EditPlayerProfileScreen(
         mutableStateOf(user?.lastName.orEmpty())
     }
     var birthDate by remember(user?.uid, user?.birthDate) {
-        mutableStateOf(user?.birthDate.orEmpty())
+        mutableStateOf(user?.birthDate?.toDisplayBirthDate().orEmpty())
     }
 
     var position by remember(user?.uid, profile.position) {
@@ -212,7 +213,7 @@ fun EditPlayerProfileScreen(
                     ProfileTextField(
                         value = birthDate,
                         onValueChange = { birthDate = it },
-                        label = "Fecha de nacimiento (dd/mm/aaaa)"
+                        label = "Fecha de nacimiento (dd-mm-aaaa)"
                     )
                 }
 
@@ -438,7 +439,7 @@ fun EditPlayerProfileScreen(
                             viewModel.saveProfile(
                                 firstName = firstName,
                                 lastName = lastName,
-                                birthDate = birthDate,
+                                birthDate = birthDate.toDisplayBirthDate(),
                                 playerProfile = updatedProfile,
                                 onSuccess = onSaved
                             )

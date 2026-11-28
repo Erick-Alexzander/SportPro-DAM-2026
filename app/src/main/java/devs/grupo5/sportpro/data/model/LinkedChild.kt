@@ -76,5 +76,5 @@ data class LinkedChild(
         get() = birthDate.normalizeBirthDate()
 
     val birthDateLabel: String
-        get() = birthDateIso.ifBlank { "—" }
+        get() = birthDate.toDisplayBirthDate().ifBlank { "—" }
 }

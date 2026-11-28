@@ -78,7 +78,7 @@ import java.time.format.DateTimeFormatter
 private const val EDAD_MINIMA = 18
 private const val LONGITUD_MINIMA_CONTRASENA = 8
 
-private val FORMATO_FECHA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+private val FORMATO_FECHA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
 
 /** Datos válidos del paso 1, entregadas al selector de perfil del paso 2. */
 data class RegisterFormData(
@@ -529,7 +529,7 @@ private fun CampoFechaNacimiento(
             singleLine = true,
             isError = error != null,
             placeholder = {
-                Text(text = "dd/mm/aaaa", fontSize = 14.sp, color = TextSecondaryDark)
+                Text(text = "dd-mm-aaaa", fontSize = 14.sp, color = TextSecondaryDark)
             },
             trailingIcon = {
                 IconButton(onClick = onClick) {

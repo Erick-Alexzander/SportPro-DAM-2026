@@ -46,6 +46,15 @@ class ChildDatesTest {
     @Test
     fun `normaliza la fecha latina a ISO`() {
         assertEquals("2015-11-05", "05/11/2015".normalizeBirthDate())
+        assertEquals("2015-11-05", "05-11-2015".normalizeBirthDate())
         assertEquals("2015-11-05", "2015-11-05".normalizeBirthDate())
+    }
+
+    @Test
+    fun `formatea a formato visible Dia-Mes-Anio`() {
+        assertEquals("05-11-2015", "2015-11-05".toDisplayBirthDate())
+        assertEquals("05-11-2015", "05/11/2015".toDisplayBirthDate())
+        assertEquals("05-11-2015", "05-11-2015".toDisplayBirthDate())
+        assertEquals("05-11-2015", LocalDate.of(2015, 11, 5).toDisplayBirthDate())
     }
 }

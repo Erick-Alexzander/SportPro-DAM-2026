@@ -149,7 +149,7 @@ fun CreateSessionScreen(
                         label = "FECHA",
                         value = date,
                         onValueChange = { date = it },
-                        placeholder = "dd/mm/aaaa",
+                        placeholder = "dd-mm-aaaa",
                         leadingIcon = Icons.Default.CalendarMonth
                     )
                 }

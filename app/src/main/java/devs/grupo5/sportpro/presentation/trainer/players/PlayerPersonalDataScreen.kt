@@ -181,7 +181,7 @@ fun PlayerPersonalDataScreen(
             OutlinedTextField(
                 value = dateOfBirth,
                 onValueChange = { dateOfBirth = it },
-                label = { Text("Fecha de nacimiento * (DD/MM/AAAA)", color = SportProTextSecondary) },
+                label = { Text("Fecha de nacimiento * (DD-MM-AAAA)", color = SportProTextSecondary) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = SportProCardBackground,
