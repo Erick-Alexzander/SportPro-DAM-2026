@@ -65,8 +65,9 @@ Estado actual del proyecto (`inspect`): hay 39 usuarios (10 entrenadores, 10 apo
 
 Los entrenamientos sí tienen `teamId` y `ownerUid` (se corrigió un bug al normalizarlos),
 pero ahora mismo el modo prueba (sección 2.2) manda todos los avisos a los tres usuarios
-elegidos: `j@gmail.com`, `bruno@gmail.com` y `coz@gmail.com`. `check` muestra 0 recordatorios porque los dos
-eventos próximos son de hoy a las 18:30 y esa hora ya pasó.
+elegidos: `j@gmail.com`, `bruno@gmail.com` y `coz@gmail.com`. El 28/11 se validó el flujo con
+`trainings/prueba-notif-1600` (dejado a las 18:00): `check` detectó 3 avisos, `notify` los envió
+y un segundo `notify` confirmó que no quedaban pendientes.
 
 Para completar más destinatarios, rellena más filas del CSV y vuelve a ejecutar
 `import-phones`. Para eventos sin equipo/entrenador existe `export-events` / `import-events`.
@@ -146,6 +147,52 @@ WHATSAPP_ALLOWED_EMAILS=
 
 ---
 
+## 2.3 Al crear una nueva cuenta
+
+1. Registra al usuario en la app con rol `TRAINER`, `PARENT` o `PLAYER`. Eso crea
+   `users/{uid}` con `firstName`, `lastName`, `email` y `role`.
+2. Agrega `whatsappPhone` en ese documento (en Firebase Console o con el CSV de la sección 2.1).
+   Formatos aceptados: `987654321`, `+51 987 654 321` o `51987654321`.
+3. En modo prueba, agrega el correo a `WHATSAPP_ALLOWED_EMAILS` en `messenger/.env`.
+   Si no está en esa lista, se ignora aunque tenga teléfono guardado.
+4. Verifica con `node messenger/cli.js inspect` y `node messenger/cli.js check`.
+
+Para dejar de notificar a alguien: pon `whatsappOptIn: false` en su perfil o quita el correo
+de la lista permitida.
+
+## 2.4 Cómo probar un recordatorio automático
+
+El aviso se dispara cuando la hora actual cae en la ventana:
+
+```text
+inicio - N horas  ≤  ahora  ≤  inicio - N horas + 1 hora
+```
+
+Por tanto:
+
+| Recordatorio | El evento debe empezar entre |
+| --- | --- |
+| 24 h antes | 23 h y 24 h después de ahora |
+| 2 h antes | 1 h y 2 h después de ahora |
+
+Ejemplo: para un evento a las 16:00, la ventana del aviso de 2 h cerró a las 15:00.
+Para probar en ese momento hay que usar las 17:00 o 18:00. Por eso el evento de prueba
+`trainings/prueba-notif-1600` se dejó a las **18:00** y se enviaron los 3 avisos correctamente.
+
+Secuencia de prueba:
+
+```powershell
+node messenger/cli.js inspect
+node messenger/cli.js check
+node messenger/cli.js notify --dry-run
+node messenger/cli.js notify
+node messenger/cli.js notify   # debe decir "No hay recordatorios pendientes"
+```
+
+Usa `status: Programado`. Se ignoran `Finalizado`, `Cancelado`, `Cancelada` y `En vivo`.
+
+---
+
 ## 3. Comandos
 
 ```powershell
@@ -198,5 +245,5 @@ una advertencia y no envían nada. Puedes pausarlas/reanudarlas diciéndomelo en
 | `La sesión de WhatsApp caducó` | Vuelve a emparejar; WhatsApp cierra sesiones inactivas. |
 | `WhatsApp se desconectó (código 515)` | Es normal: WhatsApp pide reiniciar el socket. El Messenger reconecta automáticamente hasta 5 veces. |
 | `Firestore 403` | La cuenta de servicio necesita acceso a Firestore en ese proyecto. |
-| No aparece ningún destinatario | El evento necesita `teamId` o `ownerUid` que coincida con los jugadores, y esos perfiles necesitan teléfono. Ejecuta `node messenger/cli.js inspect`. |
+| No aparece ningún destinatario | En modo prueba revisa `WHATSAPP_ALLOWED_EMAILS`; en modo normal revisa `teamId`/`ownerUid` y los teléfonos. Ejecuta `node messenger/cli.js inspect`. |
 | Perfiles sin teléfono | Agrega `whatsappPhone` a `users/{uid}` para entrenadores y jugadores; los apoderados pueden usar `players.parentPhone`. |
