@@ -1,0 +1,24 @@
+{
+  "name": "sportpro-whatsapp-messenger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Notificaciones de partidos y entrenamientos por WhatsApp sin Firebase Blaze",
+  "scripts": {
+    "pair": "node cli.js pair",
+    "check": "node cli.js check",
+    "notify": "node cli.js notify",
+    "digest": "node cli.js digest",
+    "send": "node cli.js send",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "6.7.24",
+    "dotenv": "^18.0.10",
+    "google-auth-library": "^11.3.4",
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
