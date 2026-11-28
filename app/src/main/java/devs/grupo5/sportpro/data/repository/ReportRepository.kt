@@ -68,21 +68,23 @@ class MockReportRepository private constructor() : ReportRepository {
     override fun getPendingReports(): List<ContentReport> = _reports.value.filter { it.status == ReportStatus.PENDING }
 
     /**
-     * UID configurado exclusivamente para pruebas unitarias.
-     * NUNCA se debe utilizar un mecanismo así en producción.
+     * UID fijado exclusivamente por los tests y la preview para forzar una identidad concreta.
+     * Cuando no está definido, se acepta cualquier UID no vacío (ver [verifyAdminMock]).
      */
     var testAdminUid: String? = null
 
     /**
-     * NOTA DE SEGURIDAD (MOCK): 
-     * Esta validación de administrador es simulada localmente exigiendo una identidad de prueba explícita.
-     * 
-     * LIMITACIONES: En producción, NUNCA se debe confiar en el UID proporcionado libremente desde el cliente.
-     * La protección real requiere Firebase Custom Claims (rol ADMIN) validado mediante 
-     * Reglas de Seguridad en Firestore y validación de token en Cloud Functions.
+     * NOTA DE SEGURIDAD (MOCK):
+     * Este repositorio guarda los reportes solo en memoria; no hay backend de moderación.
+     * El control de acceso real está en la navegación (solo roles ADMIN entran al panel)
+     * y, cuando se conecte Firestore, en sus reglas de seguridad.
+     *
+     * A diferencia de antes, no exigimos [testAdminUid] en la app: ese mecanismo era
+     * exclusivo de tests y hacía que todas las acciones del panel real fueran rechazadas.
      */
     private fun verifyAdminMock(adminUid: String): ReportOperationResult<Unit>? {
-        if (testAdminUid == null || adminUid != testAdminUid) {
+        val expectedUid = testAdminUid
+        if (adminUid.isBlank() || (expectedUid != null && adminUid != expectedUid)) {
             return ReportOperationResult.Unauthorized
         }
         return null

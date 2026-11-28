@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 fun PaymentAdminScreen(
     adminUid: String,
     onBackClick: () -> Unit = {},
+    onPaymentUpdated: () -> Unit = {},
     paymentRepository: FirebasePaymentRepository = FirebasePaymentRepository.getInstance()
 ) {
     var guardians by remember { mutableStateOf<List<UserProfile>>(emptyList()) }
@@ -145,6 +146,7 @@ fun PaymentAdminScreen(
                                                         paymentRepository.getPayment(guardian.uid)
                                                             .onSuccess { updated ->
                                                                 payments = payments + (guardian.uid to updated)
+                                                                onPaymentUpdated()
                                                             }
                                                     }
                                                     .onFailure { error = it.message }
