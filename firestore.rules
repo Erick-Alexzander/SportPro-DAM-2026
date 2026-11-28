@@ -405,7 +405,9 @@ get(/databases/$(database)/documents/parentAccess/$(request.auth.uid)).data.get(
     // --- REGLAS PARA PARTIDOS ---
 
     match /matches/{matchId} {
-      allow get, list: if isOwner(resource.data) || isParentLinkedToTeam(resource.data.teamId) || isPlayerLinkedToTeam(resource.data.teamId);
+      // El calendario de partidos es público para cualquier usuario autenticado.
+      // Las operaciones de escritura siguen restringidas al entrenador dueño (ver más abajo).
+      allow get, list: if signedIn();
 
       allow create: if isTrainer()
         && request.resource.data.ownerUid == request.auth.uid

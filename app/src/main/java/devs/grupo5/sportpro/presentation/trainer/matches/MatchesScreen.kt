@@ -62,7 +62,7 @@ fun MatchesScreen(
     val teams by viewModel.teams.collectAsState()
     val selectedStatus by viewModel.selectedStatus.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val syncError by viewModel.error.collectAsState()
+    val syncError by viewModel.syncError.collectAsState()
 
     val statuses = listOf("Todos", "Programado", "En vivo", "Finalizado")
 
@@ -179,7 +179,7 @@ fun MatchesScreen(
                 ) {
                     items(filteredMatches, key = { it.id }) { match ->
                         val team = teams.find { it.id == match.teamId }
-                        val tName = team?.name
+                        val tName = team?.name ?: "Academia SportPro"
 
                         MatchCard(match = match, teamName = tName, onClick = { onMatchClick(match) })
                     }
