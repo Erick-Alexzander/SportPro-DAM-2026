@@ -19,6 +19,7 @@ import devs.grupo5.sportpro.data.model.PaymentStatus
 import devs.grupo5.sportpro.data.model.PrivacySettings
 import devs.grupo5.sportpro.data.model.UserProfile
 import devs.grupo5.sportpro.data.model.currentPaymentPeriod
+import devs.grupo5.sportpro.data.util.MatchDateTimeParser
 import devs.grupo5.sportpro.presentation.parent.calendar.ParentEvent
 import devs.grupo5.sportpro.presentation.parent.calendar.ParentEventType
 import devs.grupo5.sportpro.presentation.parent.calendar.ParentMatchEvent
@@ -568,19 +569,8 @@ class FirebaseParentRepository private constructor(private val appContext: Conte
     private fun toFirestoreTimestamp(value: LocalDateTime): Timestamp =
         Timestamp(Date.from(value.atZone(ZoneId.systemDefault()).toInstant()))
 
-    private fun parseDateTime(date: String?, time: String?): LocalDateTime? {
-        if (date.isNullOrBlank()) return null
-        val t = time?.takeIf { it.isNotBlank() } ?: "00:00"
-        val patterns = listOf("yyyy-MM-dd HH:mm", "dd/MM/yyyy HH:mm", "yyyy/MM/dd HH:mm", "dd-MM-yyyy HH:mm")
-        for (p in patterns) {
-            try {
-                return LocalDateTime.parse("$date $t", java.time.format.DateTimeFormatter.ofPattern(p))
-            } catch (_: Exception) { }
-        }
-        return try {
-            LocalDateTime.parse("${date}T${t}")
-        } catch (_: Exception) { null }
-    }
+    private fun parseDateTime(date: String?, time: String?): LocalDateTime? =
+        MatchDateTimeParser.parse(date, time)
 
     private fun trainingEventFromDoc(doc: DocumentSnapshot): ParentEvent? {
         val startAt = parseDateTime(doc.getString("date"), doc.getString("startTime")) ?: return null

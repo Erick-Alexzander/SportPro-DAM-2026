@@ -385,6 +385,7 @@ fun TrainerMainContainerScreen(
                         academy = "Academia SportPro",
                         teams = "Primera • Sub-15",
                         initials = computedInitials,
+                        photoUrl = currentUser?.photoUrl,
                         onBackClick = { navController.popBackStack() },
                         onLogoutClick = onLogoutSuccess
                     )

@@ -3,6 +3,7 @@ package devs.grupo5.sportpro.presentation.parent.profile
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import devs.grupo5.sportpro.data.model.GuardianProfile
 import devs.grupo5.sportpro.data.model.LinkedChild
 import devs.grupo5.sportpro.data.model.ParentPayment
@@ -54,6 +61,9 @@ import devs.grupo5.sportpro.presentation.parent.theme.ParentSurface
 import devs.grupo5.sportpro.presentation.parent.theme.ParentTextMuted
 import devs.grupo5.sportpro.presentation.parent.theme.ParentTextPrimary
 import devs.grupo5.sportpro.presentation.parent.theme.ParentTextSecondary
+import devs.grupo5.sportpro.presentation.profile.ProfileAvatarContent
+import devs.grupo5.sportpro.presentation.profile.ProfilePhotoViewModel
+import devs.grupo5.sportpro.presentation.profile.rememberProfilePhotoPicker
 
 @Composable
 fun ParentProfileScreen(
@@ -61,12 +71,22 @@ fun ParentProfileScreen(
     children: List<LinkedChild> = emptyList(),
     payment: ParentPayment? = null,
     unreadNotifications: Int = 0,
+    photoUrl: String? = null,
+    onEditPhotoClick: (() -> Unit)? = null,
     onEditProfileClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onPrivacyClick: () -> Unit = {},
     onPaymentClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {}
 ) {
+    var photoPickerError by remember { mutableStateOf<String?>(null) }
+    val photoViewModel: ProfilePhotoViewModel = viewModel()
+    val pickPhoto = rememberProfilePhotoPicker(
+        onPhotoSelected = { photoViewModel.savePhoto(it) },
+        onError = { photoPickerError = it }
+    )
+    val photoError = photoPickerError ?: photoViewModel.errorMessage
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -86,8 +106,31 @@ fun ParentProfileScreen(
         item {
             ProfileHeaderCard(
                 guardian = guardian,
+                photoUrl = photoUrl,
+                onEditPhotoClick = onEditPhotoClick ?: pickPhoto,
                 onEditProfileClick = onEditProfileClick
             )
+        }
+
+        if (photoViewModel.isSaving) {
+            item {
+                androidx.compose.material3.LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = ParentNeonGreen
+                )
+            }
+        }
+
+        if (photoError != null) {
+            item {
+                Text(
+                    text = photoError,
+                    color = ParentError,
+                    fontSize = 12.sp
+                )
+            }
         }
 
         item {
@@ -170,6 +213,8 @@ fun ParentProfileScreen(
 @Composable
 private fun ProfileHeaderCard(
     guardian: GuardianProfile,
+    photoUrl: String?,
+    onEditPhotoClick: () -> Unit,
     onEditProfileClick: () -> Unit
 ) {
     Card(
@@ -186,19 +231,49 @@ private fun ProfileHeaderCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .clip(CircleShape)
-                    .background(ParentGreenContainer)
-                    .border(2.dp, ParentNeonGreen, CircleShape),
+                modifier = Modifier.size(92.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = guardian.initials,
-                    color = ParentNeonGreen,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(ParentGreenContainer)
+                        .border(2.dp, ParentNeonGreen, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ProfileAvatarContent(
+                        photoUrl = photoUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        fallback = {
+                            Text(
+                                text = guardian.initials,
+                                color = ParentNeonGreen,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 2.dp, y = 2.dp)
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(ParentSurface)
+                        .border(1.dp, ParentBorder, CircleShape)
+                        .clickable { onEditPhotoClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Editar fotografía",
+                        tint = ParentNeonGreen,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -229,7 +304,7 @@ private fun ProfileHeaderCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Toca tu avatar para editar el perfil",
+                text = "Editar mis datos",
                 fontSize = 12.sp,
                 color = ParentTextMuted,
                 modifier = Modifier.pressableClick { onEditProfileClick() }

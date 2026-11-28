@@ -55,6 +55,7 @@ import devs.grupo5.sportpro.presentation.player.theme.PlayerTextMuted
 import devs.grupo5.sportpro.presentation.player.theme.PlayerTextPrimary
 import devs.grupo5.sportpro.presentation.player.theme.PlayerTextSecondary
 import devs.grupo5.sportpro.presentation.player.theme.SportProPlayerTheme
+import devs.grupo5.sportpro.presentation.profile.ProfileAvatarContent
 import java.time.LocalDate
 
 @Composable
@@ -169,11 +170,17 @@ private fun PublicProfileContent(profile: UserProfile) {
                 contentAlignment = Alignment.Center
             ) {
                 if (privacy.profilePhoto == "Público") {
-                    Text(
-                        text = initials,
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.ExtraBold
+                    ProfileAvatarContent(
+                        photoUrl = profile.photoUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        fallback = {
+                            Text(
+                                text = initials,
+                                color = Color.White,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     )
                 } else {
                     Icon(

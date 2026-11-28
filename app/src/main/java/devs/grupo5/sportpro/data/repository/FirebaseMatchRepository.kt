@@ -29,7 +29,7 @@ class FirebaseMatchRepository private constructor() : MatchRepository {
         auth.addAuthStateListener { firebaseAuth ->
             val user = firebaseAuth.currentUser
             if (user != null) {
-                startListening(user.uid)
+                startListening()
             } else {
                 stopListening()
                 _matches.value = emptyList()
@@ -37,10 +37,10 @@ class FirebaseMatchRepository private constructor() : MatchRepository {
         }
     }
 
-    private fun startListening(uid: String) {
+    private fun startListening() {
         matchesListener?.remove()
+        // El calendario es de la academia completa, no solo del entrenador que inició sesión.
         matchesListener = firestore.collection("matches")
-            .whereEqualTo("ownerUid", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     _syncError.value = error.message
@@ -48,13 +48,20 @@ class FirebaseMatchRepository private constructor() : MatchRepository {
                 }
                 if (snapshot != null) {
                     _syncError.value = null
-                    val list = snapshot.documents.mapNotNull { doc ->
-                        doc.toObject(Match::class.java)?.copy(id = doc.id)
-                    }
-                    _matches.value = list
+                    _matches.value = snapshot.toMatchList()
                 }
             }
     }
+
+    private fun com.google.firebase.firestore.QuerySnapshot.toMatchList(): List<Match> =
+        documents.mapNotNull { doc ->
+            try {
+                doc.toObject(Match::class.java)?.copy(id = doc.id)
+            } catch (e: Exception) {
+                Log.w(TAG, "No se pudo leer el partido ${doc.id}", e)
+                null
+            }
+        }
 
     private fun stopListening() {
         matchesListener?.remove()
@@ -424,33 +431,93 @@ class FirebaseMatchRepository private constructor() : MatchRepository {
     override suspend fun getPlayerMatchSnapshot(): Result<PlayerMatchSnapshot> {
         val uid = auth.currentUser?.uid ?: return Result.failure(Exception("Usuario no autenticado"))
         return try {
-            val userLink = firestore.collection("userPlayerLinks").document(uid).get().await()
-            val playerId = userLink.getString("playerId")
-                ?: return Result.success(PlayerMatchSnapshot())
-
-            val playerDoc = firestore.collection("players").document(playerId).get().await()
-            val teamId = playerDoc.getString("teamId")
-                ?: return Result.success(PlayerMatchSnapshot())
-
-            val teamDoc = firestore.collection("teams").document(teamId).get().await()
-            val teamName = teamDoc.getString("name")?.takeIf { it.isNotBlank() } ?: "SportPro"
-
-            val snapshot = firestore.collection("matches")
-                .whereEqualTo("teamId", teamId)
-                .get()
-                .await()
-
-            val matches = snapshot.documents.mapNotNull { doc ->
-                doc.toObject(Match::class.java)?.copy(id = doc.id)
+            // 1) Resolver la ficha del jugador por cualquiera de las tres vínculos que usa la app.
+            var playerId = try {
+                firestore.collection("userPlayerLinks").document(uid).get().await().getString("playerId")
+            } catch (e: Exception) {
+                Log.w(TAG, "No se pudo leer userPlayerLinks/$uid", e)
+                null
             }
 
-            Result.success(PlayerMatchSnapshot(teamName = teamName, matches = matches))
+            if (playerId.isNullOrBlank()) {
+                playerId = try {
+                    firestore.collection("players")
+                        .whereEqualTo("linkedAuthId", uid)
+                        .limit(1)
+                        .get()
+                        .await()
+                        .documents
+                        .firstOrNull()
+                        ?.id
+                } catch (e: Exception) {
+                    Log.w(TAG, "No se pudo buscar players por linkedAuthId", e)
+                    null
+                }
+            }
+
+            // 2) Resolver el equipo: ficha vinculada o el guardado en el propio perfil.
+            var teamId = if (!playerId.isNullOrBlank()) {
+                try {
+                    firestore.collection("players").document(playerId).get().await().getString("teamId")
+                } catch (e: Exception) {
+                    Log.w(TAG, "No se pudo leer players/$playerId", e)
+                    null
+                }
+            } else {
+                null
+            }
+
+            if (teamId.isNullOrBlank()) {
+                teamId = try {
+                    firestore.collection("users").document(uid).get().await()
+                        .data?.get("playerProfile").let { it as? Map<*, *> }?.get("teamId") as? String
+                } catch (e: Exception) {
+                    Log.w(TAG, "No se pudo leer playerProfile.teamId", e)
+                    null
+                }
+            }
+
+            var teamName = "Academia SportPro"
+            var teamMatches = emptyList<Match>()
+
+            if (!teamId.isNullOrBlank()) {
+                teamName = try {
+                    firestore.collection("teams").document(teamId).get().await()
+                        .getString("name")?.takeIf { it.isNotBlank() } ?: teamName
+                } catch (e: Exception) {
+                    Log.w(TAG, "No se pudo leer teams/$teamId", e)
+                    teamName
+                }
+
+                teamMatches = try {
+                    firestore.collection("matches")
+                        .whereEqualTo("teamId", teamId)
+                        .get()
+                        .await()
+                        .toMatchList()
+                } catch (e: Exception) {
+                    Log.w(TAG, "No se pudieron leer los partidos del equipo $teamId", e)
+                    emptyList()
+                }
+            }
+
+            // Si el equipo del usuario no tiene partidos (caso habitual en los datos actuales),
+            // mostramos el calendario completo para que la sección no quede vacía.
+            if (teamMatches.isEmpty()) {
+                val allMatches = firestore.collection("matches").get().await().toMatchList()
+                return Result.success(
+                    PlayerMatchSnapshot(teamName = "Academia SportPro", matches = allMatches)
+                )
+            }
+
+            Result.success(PlayerMatchSnapshot(teamName = teamName, matches = teamMatches))
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     companion object {
+        private const val TAG = "FirebaseMatchRepository"
         val instance: FirebaseMatchRepository by lazy { FirebaseMatchRepository() }
     }
 }

@@ -17,6 +17,7 @@ import devs.grupo5.sportpro.data.repository.FirebaseTrainingRepository
 import devs.grupo5.sportpro.data.repository.PlayerRepository
 import devs.grupo5.sportpro.data.repository.TeamRepository
 import devs.grupo5.sportpro.data.repository.TrainingRepository
+import devs.grupo5.sportpro.data.util.MatchDateTimeParser
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,29 +39,8 @@ class TrainerDashboardViewModel(
     val consecutiveWins: Int = 4
     val attendanceRate: String = "92%"
 
-    private fun parseDateTime(dateStr: String, timeStr: String): LocalDateTime? {
-        val time = try {
-            LocalTime.parse(timeStr.trim().padStart(5, '0'))
-        } catch (_: DateTimeParseException) {
-            null
-        }
-
-        val date = dateStr.trim().lowercase()
-        return when {
-            date.startsWith("hoy") -> time?.let { LocalDateTime.of(LocalDate.now(), it) }
-            date.startsWith("mañana") -> time?.let { LocalDateTime.of(LocalDate.now().plusDays(1), it) }
-            date.startsWith("ayer") -> time?.let { LocalDateTime.of(LocalDate.now().minusDays(1), it) }
-            else -> {
-                try {
-                    // Try parsing "d/M/yyyy" which handles both "5/11/2026" and "05/11/2026"
-                    val formatter = DateTimeFormatter.ofPattern("d/M/yyyy")
-                    time?.let { LocalDateTime.of(LocalDate.parse(dateStr.trim(), formatter), it) }
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
-    }
+    private fun parseDateTime(dateStr: String, timeStr: String): LocalDateTime? =
+        MatchDateTimeParser.parse(dateStr, timeStr)
 
     val liveMatch: StateFlow<Match?> = matchRepository.matches.map { list ->
         list.find { it.status == "En vivo" }

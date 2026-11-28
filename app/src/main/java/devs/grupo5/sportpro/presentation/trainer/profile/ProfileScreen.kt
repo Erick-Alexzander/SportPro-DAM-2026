@@ -58,6 +58,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import devs.grupo5.sportpro.presentation.profile.ProfileAvatarContent
+import devs.grupo5.sportpro.presentation.profile.ProfilePhotoViewModel
+import devs.grupo5.sportpro.presentation.profile.rememberProfilePhotoPicker
 import devs.grupo5.sportpro.presentation.trainer.theme.SportProCardBackground
 import devs.grupo5.sportpro.presentation.trainer.theme.SportProCardBorder
 import devs.grupo5.sportpro.presentation.trainer.theme.SportProDarkBackground
@@ -78,13 +82,22 @@ fun ProfileScreen(
     academy: String = "Academia SportPro",
     teams: String = "Primera • Sub-15",
     initials: String = "CR",
+    photoUrl: String? = null,
     onBackClick: () -> Unit = {},
     onThemeClick: () -> Unit = {},
-    onEditPhotoClick: () -> Unit = {},
+    onEditPhotoClick: (() -> Unit)? = null,
     onLogoutClick: () -> Unit = {}
 ) {
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
     var activeBottomSheetSection by remember { mutableStateOf<String?>(null) }
+    var photoPickerError by remember { mutableStateOf<String?>(null) }
+
+    val photoViewModel: ProfilePhotoViewModel = viewModel()
+    val pickPhoto = rememberProfilePhotoPicker(
+        onPhotoSelected = { photoViewModel.savePhoto(it) },
+        onError = { photoPickerError = it }
+    )
+    val photoError = photoPickerError ?: photoViewModel.errorMessage
 
     Box(
         modifier = Modifier
@@ -113,8 +126,30 @@ fun ProfileScreen(
                     role = role,
                     teams = teams,
                     initials = initials,
-                    onEditPhotoClick = onEditPhotoClick
+                    photoUrl = photoUrl,
+                    onEditPhotoClick = onEditPhotoClick ?: pickPhoto
                 )
+            }
+
+            if (photoViewModel.isSaving) {
+                item {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp),
+                        color = SportProGreen
+                    )
+                }
+            }
+
+            if (photoError != null) {
+                item {
+                    Text(
+                        text = photoError,
+                        color = SportProError,
+                        fontSize = 12.sp
+                    )
+                }
             }
 
             // Account Info Card
@@ -352,6 +387,7 @@ private fun ProfileHeaderCard(
     role: String,
     teams: String,
     initials: String,
+    photoUrl: String?,
     onEditPhotoClick: () -> Unit
 ) {
     Card(
@@ -380,11 +416,17 @@ private fun ProfileHeaderCard(
                         .border(2.dp, SportProGreen, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = initials,
-                        color = SportProGreen,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.ExtraBold
+                    ProfileAvatarContent(
+                        photoUrl = photoUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        fallback = {
+                            Text(
+                                text = initials,
+                                color = SportProGreen,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     )
                 }
                 Box(

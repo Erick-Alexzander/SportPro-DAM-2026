@@ -21,6 +21,9 @@ interface AuthRepository {
 
     suspend fun updateProfile(profile: UserProfile): Result<UserProfile>
 
+    /** Guarda o elimina la foto de perfil sin sobrescribir el resto del documento. */
+    suspend fun updateProfilePhoto(photoUrl: String?): Result<UserProfile>
+
     suspend fun getUserProfile(uid: String): Result<UserProfile>
 
     fun logout()

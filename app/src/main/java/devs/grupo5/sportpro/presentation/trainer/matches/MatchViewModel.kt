@@ -30,6 +30,7 @@ class MatchViewModel(
 ) : ViewModel() {
 
     val matches: StateFlow<List<Match>> = matchRepository.matches
+    val syncError: StateFlow<String?> = matchRepository.syncError
     val teams: StateFlow<List<Team>> = teamRepository.teams
 
     private val _selectedStatus = MutableStateFlow("Todos")
