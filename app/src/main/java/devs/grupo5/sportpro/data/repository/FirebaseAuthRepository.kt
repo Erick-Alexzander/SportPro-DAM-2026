@@ -270,6 +270,36 @@ class FirebaseAuthRepository private constructor() : AuthRepository {
         }
     }
 
+    override suspend fun updateProfilePhoto(photoUrl: String?): Result<UserProfile> {
+        val current = auth.currentUser
+            ?: return Result.failure(Exception("No hay una sesión activa para actualizar la foto"))
+
+        return try {
+            // La cuenta de demostración del admin no tiene documento en users/{uid}.
+            if (AdminAccount.isAdminEmail(current.email)) {
+                val updated = (_currentUser.value ?: AdminAccount.profile(current.uid))
+                    .copy(photoUrl = photoUrl)
+                _currentUser.value = updated
+                return Result.success(updated)
+            }
+
+            firestore.collection("users").document(current.uid)
+                .update("photoUrl", photoUrl)
+                .await()
+
+            val baseProfile = _currentUser.value
+                ?: firestore.collection("users").document(current.uid).get().await()
+                    .toObject(UserProfile::class.java)?.copy(uid = current.uid)
+                ?: return Result.failure(Exception("No se pudo cargar el perfil actual"))
+
+            val updated = baseProfile.copy(photoUrl = photoUrl)
+            _currentUser.value = updated
+            Result.success(updated)
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "No se pudo guardar la foto de perfil"))
+        }
+    }
+
     override suspend fun getUserProfile(uid: String): Result<UserProfile> {
         if (uid.isBlank()) {
             return Result.failure(Exception("Identificador de usuario inválido"))

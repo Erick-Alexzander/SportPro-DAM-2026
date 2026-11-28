@@ -100,6 +100,21 @@ class MockAuthRepository private constructor() : AuthRepository {
         return Result.success(profile)
     }
 
+    override suspend fun updateProfilePhoto(photoUrl: String?): Result<UserProfile> {
+        val current = _currentUser.value
+            ?: return Result.failure(Exception("No hay una sesión activa para actualizar la foto"))
+
+        val updated = current.copy(photoUrl = photoUrl)
+        val entries = initialUsers.entries.toList()
+        entries.forEach { (email, pair) ->
+            if (pair.first.uid == current.uid) {
+                initialUsers[email] = Pair(updated, pair.second)
+            }
+        }
+        _currentUser.value = updated
+        return Result.success(updated)
+    }
+
     override suspend fun getUserProfile(uid: String): Result<UserProfile> {
         val profile = initialUsers.values.map { it.first }.find { it.uid == uid }
             ?: return Result.failure(Exception("Perfil no encontrado"))

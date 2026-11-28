@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import devs.grupo5.sportpro.data.model.PlayerAttributes
 import devs.grupo5.sportpro.data.model.PlayerProfile
 import devs.grupo5.sportpro.data.model.PlayerSeasonStats
@@ -75,6 +76,9 @@ import devs.grupo5.sportpro.presentation.player.theme.PlayerTextSecondary
 import devs.grupo5.sportpro.presentation.player.theme.PlayerWarning
 import devs.grupo5.sportpro.presentation.player.link.LinkPlayerClaimDialog
 import devs.grupo5.sportpro.presentation.player.theme.SportProPlayerTheme
+import devs.grupo5.sportpro.presentation.profile.ProfileAvatarContent
+import devs.grupo5.sportpro.presentation.profile.ProfilePhotoViewModel
+import devs.grupo5.sportpro.presentation.profile.rememberProfilePhotoPicker
 
 @Composable
 fun ProfileScreen(
@@ -87,9 +91,10 @@ fun ProfileScreen(
     birthDate: String? = null,
     playerProfile: PlayerProfile = PlayerProfile(),
     uid: String = "",
+    photoUrl: String? = null,
     onBackClick: () -> Unit = {},
     onThemeClick: () -> Unit = {},
-    onEditPhotoClick: () -> Unit = {},
+    onEditPhotoClick: (() -> Unit)? = null,
     onEditProfileClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onPrivacyClick: () -> Unit = {},
@@ -100,6 +105,14 @@ fun ProfileScreen(
 ) {
     var showShareDialog by remember { mutableStateOf(false) }
     var showLinkDialog by remember { mutableStateOf(false) }
+    var photoPickerError by remember { mutableStateOf<String?>(null) }
+
+    val photoViewModel: ProfilePhotoViewModel = viewModel()
+    val pickPhoto = rememberProfilePhotoPicker(
+        onPhotoSelected = { photoViewModel.savePhoto(it) },
+        onError = { photoPickerError = it }
+    )
+    val photoError = photoPickerError ?: photoViewModel.errorMessage
 
     val displayName = fullName.ifBlank { "—" }
     val displayEmail = email.ifBlank { "—" }
@@ -159,10 +172,32 @@ fun ProfileScreen(
                         role = role,
                         academyLine = academyLine,
                         initials = effectiveInitials,
+                        photoUrl = photoUrl,
                         status = playerProfile.status,
                         playerProfile = playerProfile,
-                        onEditPhotoClick = onEditPhotoClick
+                        onEditPhotoClick = onEditPhotoClick ?: pickPhoto
                     )
+                }
+
+                if (photoViewModel.isSaving) {
+                    item {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp),
+                            color = PlayerNeonGreen
+                        )
+                    }
+                }
+
+                if (photoError != null) {
+                    item {
+                        Text(
+                            text = photoError,
+                            color = PlayerError,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
 
                 item {
@@ -331,6 +366,7 @@ private fun ProfileHeaderCard(
     role: String,
     academyLine: String,
     initials: String,
+    photoUrl: String?,
     status: String,
     playerProfile: PlayerProfile,
     onEditPhotoClick: () -> Unit
@@ -360,11 +396,17 @@ private fun ProfileHeaderCard(
                         .border(2.dp, PlayerBrown, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = initials,
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.ExtraBold
+                    ProfileAvatarContent(
+                        photoUrl = photoUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        fallback = {
+                            Text(
+                                text = initials,
+                                color = Color.White,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     )
                 }
 

@@ -212,6 +212,7 @@ fun ParentMainContainerScreen(
                         children = linkedChildren,
                         payment = payment,
                         unreadNotifications = notifications.count { !it.isRead },
+                        photoUrl = currentUser?.photoUrl,
                         onEditProfileClick = { showEditProfileDialog = true },
                         onNotificationsClick = { showNotificationsDialog = true },
                         onPrivacyClick = { navController.navigate(ParentRoutes.CHILDREN_PRIVACY_LIST) },
